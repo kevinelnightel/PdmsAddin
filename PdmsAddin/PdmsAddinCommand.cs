@@ -1,5 +1,5 @@
-﻿using Aveva.ApplicationFramework.Presentation;
 using Aveva.ApplicationFramework;
+using Aveva.ApplicationFramework.Presentation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -57,9 +57,9 @@ namespace PdmsAddin
             {
                 //如果按钮按下前是false，窗口关闭，那么按下后自动true，按钮弹起，窗口开启
                 myForm.Show();
-                //每次打开都定义下窗口尺寸
-                myForm.Width = 350;
-                myForm.Height = 800;
+                //每次打开都定义下窗口尺寸（WPF 界面比原来的 WinForm 稍宽一点）
+                myForm.Width = 520;
+                myForm.Height = 880;
             }
         }
     }

@@ -6,7 +6,8 @@
 // ║  【兼容框架】.NET Framework 4.8                                               ║
 // ║  【依赖 NuGet】ClosedXML 0.105.0（已内置在 bin 目录中）                        ║
 // ║                                                                              ║
-// ║  【部署注意】必须把 bin\Debug\net48\ 下所有文件一起拷贝到目标目录！               ║
+// ║  【部署注意】必须把 MaterialHandle.exe 及同目录下所有依赖 DLL 一起拷贝到          ║
+// ║    **PdmsAddin.dll 所在的那个目录**（插件按 DLL 自己的位置去找这个 exe），        ║
 // ║    不能只拷贝 MaterialHandle.exe，否则会报"未能加载 ClosedXML"错误。            ║
 // ║                                                                              ║
 // ║  ── 接口①：解析单根管道材料（输出 JSON 到文件）────────────────────────────    ║
@@ -654,6 +655,137 @@ namespace MaterialHandle
         }
     }
 
+    // ========== 文件生成统计 → Excel ==========
+
+    /// <summary>统计明细的一行：某根管线产出的一个文件；没产出时 FileName 为空串。</summary>
+    public class FileStatRow
+    {
+        public string Pipeline { get; set; }
+        public string FileName { get; set; }
+        public long Bytes { get; set; }
+        public string Status { get; set; }
+    }
+
+    class ReportWriter
+    {
+        private static readonly string[] SummaryHeaders = { "序号", "管线号", "文件数", "总大小(字节)", "状态" };
+        private static readonly string[] DetailHeaders = { "序号", "管线号", "文件名", "大小(字节)", "状态" };
+        private static readonly double[] SummaryWidths = { 6, 40, 10, 16, 34 };
+        private static readonly double[] DetailWidths = { 6, 40, 55, 14, 34 };
+
+        public void Write(List<FileStatRow> rows, string outputPath)
+        {
+            using (var wb = new XLWorkbook())
+            {
+                while (wb.Worksheets.Count > 0)
+                    wb.Worksheets.First().Delete();
+
+                WriteSummarySheet(wb, rows);
+                WriteDetailSheet(wb, rows);
+
+                string dir = Path.GetDirectoryName(outputPath);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                    Directory.CreateDirectory(dir);
+
+                wb.SaveAs(outputPath);
+            }
+        }
+
+        /// <summary>按管线汇总。管线顺序按第一次出现的顺序，和出图顺序一致。</summary>
+        private void WriteSummarySheet(XLWorkbook wb, List<FileStatRow> rows)
+        {
+            var sheet = wb.Worksheets.Add("统计汇总");
+
+            sheet.Cell(1, 1).Value = "文件生成统计";
+            sheet.Range(1, 1, 1, SummaryHeaders.Length).Merge().Style.Font.Bold = true;
+            WriteHeader(sheet, 3, SummaryHeaders);
+
+            // 保序分组
+            var order = new List<string>();
+            var groups = new Dictionary<string, List<FileStatRow>>();
+            foreach (var row in rows)
+            {
+                if (!groups.ContainsKey(row.Pipeline))
+                {
+                    groups[row.Pipeline] = new List<FileStatRow>();
+                    order.Add(row.Pipeline);
+                }
+                groups[row.Pipeline].Add(row);
+            }
+
+            int r = 4;
+            for (int i = 0; i < order.Count; i++)
+            {
+                var group = groups[order[i]];
+                int fileCount = 0;
+                long total = 0;
+                string status = "成功";
+                foreach (var row in group)
+                {
+                    if (!string.IsNullOrEmpty(row.FileName)) fileCount++;
+                    total += row.Bytes;
+                    if (!string.IsNullOrEmpty(row.Status) && row.Status != "成功") status = row.Status;
+                }
+
+                sheet.Cell(r, 1).Value = i + 1;
+                sheet.Cell(r, 2).Value = order[i];
+                sheet.Cell(r, 3).Value = fileCount;
+                sheet.Cell(r, 4).Value = total;
+                sheet.Cell(r, 5).Value = status;
+                if (status != "成功")
+                    sheet.Range(r, 1, r, SummaryHeaders.Length).Style.Font.FontColor = XLColor.Red;
+                r++;
+            }
+
+            SetColWidths(sheet, SummaryWidths);
+            sheet.SheetView.FreezeRows(3);
+        }
+
+        private void WriteDetailSheet(XLWorkbook wb, List<FileStatRow> rows)
+        {
+            var sheet = wb.Worksheets.Add("文件明细");
+
+            sheet.Cell(1, 1).Value = "文件生成明细";
+            sheet.Range(1, 1, 1, DetailHeaders.Length).Merge().Style.Font.Bold = true;
+            WriteHeader(sheet, 3, DetailHeaders);
+
+            int r = 4;
+            int seq = 0;
+            foreach (var row in rows)
+            {
+                if (string.IsNullOrEmpty(row.FileName)) continue;   // 没产出的行只在汇总里体现
+                seq++;
+                sheet.Cell(r, 1).Value = seq;
+                sheet.Cell(r, 2).Value = row.Pipeline;
+                sheet.Cell(r, 3).Value = row.FileName;
+                sheet.Cell(r, 4).Value = row.Bytes;
+                sheet.Cell(r, 5).Value = row.Status;
+                r++;
+            }
+
+            SetColWidths(sheet, DetailWidths);
+            sheet.SheetView.FreezeRows(3);
+        }
+
+        private static void WriteHeader(IXLWorksheet ws, int row, string[] headers)
+        {
+            for (int i = 0; i < headers.Length; i++)
+            {
+                var c = ws.Cell(row, i + 1);
+                c.Value = headers[i];
+                c.Style.Font.Bold = true;
+                c.Style.Fill.BackgroundColor = XLColor.LightGray;
+                c.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            }
+        }
+
+        private static void SetColWidths(IXLWorksheet ws, double[] widths)
+        {
+            for (int i = 0; i < widths.Length; i++)
+                ws.Column(i + 1).Width = widths[i];
+        }
+    }
+
     // ========== Main ==========
 
     class Program
@@ -680,6 +812,9 @@ namespace MaterialHandle
                     case "--generate":
                         return DoGenerate(args);
 
+                    case "--report":
+                        return DoReport(args);
+
                     default:
                         // 兼容旧用法: MaterialHandle.exe <文件路径> [输出目录]
                         return DoLegacy(args);
@@ -701,6 +836,9 @@ namespace MaterialHandle
             Console.WriteLine();
             Console.WriteLine("接口② 根据 JSON 生成 Excel：");
             Console.WriteLine("  MaterialHandle.exe --generate <JSON文件路径> <输出目录>");
+            Console.WriteLine();
+            Console.WriteLine("接口③ 根据统计 TSV 生成文件生成统计 Excel：");
+            Console.WriteLine("  MaterialHandle.exe --report <统计TSV文件> <输出xlsx文件>");
             Console.WriteLine();
             Console.WriteLine("兼容旧用法（一步完成）：");
             Console.WriteLine("  MaterialHandle.exe <材料文件路径> [输出目录]");
@@ -779,6 +917,62 @@ namespace MaterialHandle
             Console.WriteLine("[完成] " + items.Count + " 条记录, "
                 + items.Select(i => i.PipelineNo).Distinct().Count() + " 条管线");
 
+            return 0;
+        }
+
+        /// <summary>
+        /// 接口③ --report：读插件写的统计 TSV，生成「文件生成统计.xlsx」。
+        ///
+        /// TSV 每行 4 列（UTF-8、制表符分隔）：
+        ///     管线号 \t 文件名 \t 字节数 \t 状态
+        /// 没产出文件的管线用一行空文件名占位（文件数 0），这样汇总表里也看得到它。
+        /// </summary>
+        static int DoReport(string[] args)
+        {
+            if (args.Length < 3)
+            {
+                Console.Error.WriteLine("[错误] --report 需要: <统计TSV文件> <输出xlsx文件>");
+                return 1;
+            }
+
+            string tsvPath = args[1];
+            string outputPath = args[2];
+
+            if (!File.Exists(tsvPath))
+            {
+                Console.Error.WriteLine("[错误] 文件不存在: " + tsvPath);
+                return 1;
+            }
+
+            var rows = new List<FileStatRow>();
+            foreach (string line in File.ReadAllLines(tsvPath, Encoding.UTF8))
+            {
+                if (string.IsNullOrEmpty(line)) continue;
+
+                string[] parts = line.Split('\t');
+                if (parts.Length < 4) continue;
+
+                long bytes;
+                long.TryParse(parts[2], out bytes);
+
+                rows.Add(new FileStatRow
+                {
+                    Pipeline = parts[0],
+                    FileName = parts[1],
+                    Bytes = bytes,
+                    Status = parts[3],
+                });
+            }
+
+            if (rows.Count == 0)
+            {
+                Console.Error.WriteLine("[错误] 统计文件里没有数据: " + tsvPath);
+                return 1;
+            }
+
+            new ReportWriter().Write(rows, outputPath);
+            Console.WriteLine("[生成] " + outputPath);
+            Console.WriteLine("[完成] " + rows.Count + " 行明细");
             return 0;
         }
 

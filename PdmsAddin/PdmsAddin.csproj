@@ -35,27 +35,27 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Aveva.ApplicationFramework">
-      <HintPath>..\..\..\AVEVA\Plant\PDMS12.1.SP4\Aveva.ApplicationFramework.dll</HintPath>
+      <HintPath>E:\AVEVA\Plant\PDMS12.1.SP4\Aveva.ApplicationFramework.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Aveva.ApplicationFramework.Presentation">
-      <HintPath>..\..\..\AVEVA\Plant\PDMS12.1.SP4\Aveva.ApplicationFramework.Presentation.dll</HintPath>
+      <HintPath>E:\AVEVA\Plant\PDMS12.1.SP4\Aveva.ApplicationFramework.Presentation.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Aveva.Pdms.Database">
-      <HintPath>..\..\..\AVEVA\Plant\PDMS12.1.SP4\Aveva.Pdms.Database.dll</HintPath>
+      <HintPath>E:\AVEVA\Plant\PDMS12.1.SP4\Aveva.Pdms.Database.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Aveva.Pdms.Graphics">
-      <HintPath>..\..\..\AVEVA\Plant\PDMS12.1.SP4\Aveva.Pdms.Graphics.dll</HintPath>
+      <HintPath>E:\AVEVA\Plant\PDMS12.1.SP4\Aveva.Pdms.Graphics.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Aveva.Pdms.Shared">
-      <HintPath>..\..\..\AVEVA\Plant\PDMS12.1.SP4\Aveva.Pdms.Shared.dll</HintPath>
+      <HintPath>E:\AVEVA\Plant\PDMS12.1.SP4\Aveva.Pdms.Shared.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Aveva.Pdms.Utilities">
-      <HintPath>..\..\..\AVEVA\Plant\PDMS12.1.SP4\Aveva.Pdms.Utilities.dll</HintPath>
+      <HintPath>E:\AVEVA\Plant\PDMS12.1.SP4\Aveva.Pdms.Utilities.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="PDMSFilters">
@@ -67,11 +67,36 @@
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Data" />
     <Reference Include="System.Xml" />
+    <!-- WPF：由 ElementHost 承载界面。3.5 的 WPF 程序集在
+         Reference Assemblies\Microsoft\Framework\v3.0\ 下，MSBuild 会自动找到。 -->
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsFormsIntegration" />
+  </ItemGroup>
+  <!--
+    WPF 的 XAML 编译器（MarkupCompilePass1）用 ReflectionOnly 方式加载上面所有引用、
+    并解析它们的依赖，但不会去「引用所在目录」找传递依赖。Aveva.Pdms.Shared / PDMSFilters
+    依赖同目录下的 PMLNet.dll，PMLNet 又依赖 ForeignLanguage.dll，不在引用列表里就会报：
+        error MC1000: 无法解析程序集"PMLNet, Version=12.1.0.0, ..."的依赖项
+    把这两个显式加进来（Private=False，不随插件拷贝）即可。只加 KnownReferencePaths 是没用的。
+  -->
+  <ItemGroup>
+    <Reference Include="PMLNet">
+      <HintPath>E:\AVEVA\Plant\PDMS12.1.SP4\PMLNet.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="ForeignLanguage">
+      <HintPath>E:\AVEVA\Plant\PDMS12.1.SP4\ForeignLanguage.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="PipesHandle.cs" />
     <Compile Include="PdmsAddin.cs" />
     <Compile Include="PdmsAddinCommand.cs" />
+    <Compile Include="Tools\AddinPaths.cs" />
+    <Compile Include="Tools\PdmsPaths.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="PdmsAddinUserControl.cs">
       <SubType>UserControl</SubType>
@@ -79,11 +104,39 @@
     <Compile Include="PdmsAddinUserControl.Designer.cs">
       <DependentUpon>PdmsAddinUserControl.cs</DependentUpon>
     </Compile>
+    <Compile Include="Wpf\MyToolsView.xaml.cs">
+      <DependentUpon>MyToolsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Wpf\PipelineFileStat.cs" />
+    <Compile Include="Wpf\ReportView.xaml.cs">
+      <DependentUpon>ReportView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Wpf\ReportWindow.xaml.cs">
+      <DependentUpon>ReportWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Properties\Resources.Designer.cs">
       <AutoGen>True</AutoGen>
       <DesignTime>True</DesignTime>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Page Include="Wpf\Theme.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Wpf\MyToolsView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Wpf\ReportView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Wpf\ReportWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="PdmsAddinUserControl.resx">

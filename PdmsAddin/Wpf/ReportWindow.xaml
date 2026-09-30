@@ -1,0 +1,18 @@
+<Window x:Class="PdmsAddin.Wpf.ReportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="文件生成统计"
+        Width="800" Height="620" MinWidth="660" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        Background="#FFF2F4F8"
+        FontFamily="Microsoft YaHei UI, Microsoft YaHei, Segoe UI"
+        FontSize="12">
+    <!--
+        内容（ReportView）是在构造函数里用代码塞进来的，没有写在这里。
+        原因：本程序集的命名空间 PdmsAddin 里有一个同名类 PdmsAddin，
+        它会把命名空间名遮蔽掉，于是 XAML 里的
+            xmlns:wpf="clr-namespace:PdmsAddin.Wpf"
+        会被解析成"PdmsAddin 类型里不存在 Wpf 类型"而编译失败。
+        不要改回 XAML 声明。
+    -->
+</Window>

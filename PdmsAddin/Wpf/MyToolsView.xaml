@@ -1,0 +1,306 @@
+<!--
+    MyToolsView.xaml — PdmsAddin 的主界面（WPF）
+    ============================================================================
+    这个控件【不引用任何 AVEVA / PDMS 类型】，只负责界面与文件选择对话框。
+    所有 PDMS 业务（抽轴测图、合并底图、材料表）由 WinForms 宿主
+    PdmsAddinUserControl 通过下面这些事件驱动：
+
+        AddPipesRequested / RemovePipesRequested / ClearPipesRequested
+        GenerateIsoRequested / MergeUnderlayRequested / GenerateMaterialRequested
+
+    宿主反过来调用：AddPipes() / RemoveSelectedPipes() / ClearPipes() /
+    SetStatus() / SetProgress() / SetBusy() / SetProjectName()
+    ============================================================================
+-->
+<UserControl x:Class="PdmsAddin.Wpf.MyToolsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Microsoft YaHei UI, Microsoft YaHei, Segoe UI"
+             FontSize="12"
+             MinWidth="290"
+             MinHeight="330"
+             SnapsToDevicePixels="True">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- 绝对 pack URI：宿主 PDMS 里没有 System.Windows.Application，
+                     所以不能用相对 URI（那需要 Application.ResourceAssembly）。 -->
+                <ResourceDictionary Source="/PdmsAddin;component/Wpf/Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid Background="{StaticResource PageBg}"
+          TextElement.Foreground="{StaticResource TextPrimary}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ═══════════ 顶部标题栏 ═══════════ -->
+        <Border Grid.Row="0" Background="{StaticResource HeaderBg}" Padding="16,13">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="4" Height="30" CornerRadius="2"
+                            Background="#FF8FB8FF" Margin="0,0,10,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="轴测图工具"
+                                   Foreground="White" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock Text="ISO 出图 · 底图合并 · 材料表"
+                                   Foreground="#FFC6D9FF" FontSize="11" Margin="0,2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="项目" Foreground="#FF9DBCF5" FontSize="10"
+                               HorizontalAlignment="Right" />
+                    <TextBlock x:Name="txtProject" Text="—" Foreground="White"
+                               FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"
+                               TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ═══════════ 主体 ═══════════ -->
+        <Grid Grid.Row="1" Margin="12,12,12,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="110" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- ══ 管线列表卡片 ══ -->
+            <Border x:Name="pnlPipes" Grid.Row="0" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 标题 + 计数 -->
+                    <Grid Grid.Row="0" Margin="0,0,0,9">
+                        <TextBlock Text="管线列表" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Chip}" HorizontalAlignment="Right">
+                            <TextBlock x:Name="txtCount" Text="0 条" FontSize="11"
+                                       Foreground="{StaticResource Accent}" />
+                        </Border>
+                    </Grid>
+
+                    <!-- 工具条 -->
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,9">
+                        <Button x:Name="btnAddPipes" Style="{StaticResource GhostButton}"
+                                Click="OnAddPipes" ToolTip="读取当前 PDMS 范围内的所有管线并加入列表">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource BtnIcon}" Data="M 8,3 L 8,13 M 3,8 L 13,8" />
+                                <TextBlock Text="添加" Margin="6,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnRemovePipes" Style="{StaticResource GhostButton}"
+                                Margin="6,0,0,0" Click="OnRemovePipes" ToolTip="移除列表中选中的管线（可多选）">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource BtnIcon}" Data="M 3,8 L 13,8" />
+                                <TextBlock Text="移除" Margin="6,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="btnClearPipes" Style="{StaticResource DangerButton}"
+                                Margin="6,0,0,0" Click="OnClearPipes" ToolTip="清空整个列表">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource BtnIcon}"
+                                      Data="M 3,4.5 L 13,4.5 M 5.2,4.5 L 6,13.5 L 10,13.5 L 10.8,4.5 M 6.6,4.5 L 6.6,2.6 L 9.4,2.6 L 9.4,4.5" />
+                                <TextBlock Text="清空" Margin="6,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- 列表 -->
+                    <Grid Grid.Row="2">
+                        <Border Background="#FFFBFCFE" BorderBrush="{StaticResource Divider}"
+                                BorderThickness="1" CornerRadius="6" Padding="3">
+                            <ListBox x:Name="lstPipes" Style="{StaticResource PipeList}" />
+                        </Border>
+                        <TextBlock x:Name="txtEmptyHint"
+                                   Text="列表为空。点「添加」把当前 PDMS 范围内的管线读进来。"
+                                   Foreground="{StaticResource TextFaint}" FontSize="11"
+                                   TextWrapping="Wrap" TextAlignment="Center"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Margin="20,0" IsHitTestVisible="False" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- ══ 工具选项卡卡片 ══ -->
+            <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,10,0,0">
+                <TabControl x:Name="tabTools" Style="{StaticResource FlatTabControl}">
+
+                    <!-- ===== ISO 工具 ===== -->
+                    <TabItem Header="ISO 工具">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="72" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="OPT 配置"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,8,9" />
+                            <Grid Grid.Row="0" Grid.Column="1" Margin="0,0,6,9">
+                                <ComboBox x:Name="cboIsoOpt" Style="{StaticResource InputCombo}"
+                                          SelectionChanged="OnOptSelectionChanged" />
+                                <!-- 不预选：没选之前在下拉框上盖一层灰字提示 -->
+                                <TextBlock x:Name="hintIsoOpt" Text="请选择配置"
+                                           Visibility="Collapsed" IsHitTestVisible="False"
+                                           Foreground="{StaticResource TextFaint}" FontSize="12"
+                                           VerticalAlignment="Center" Margin="10,0,28,0"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                            <Button Grid.Row="0" Grid.Column="2" Style="{StaticResource GhostButton}"
+                                    Content="刷新" Padding="12,6" Margin="0,0,0,9" Click="OnRefreshConfig"
+                                    ToolTip="重新扫描项目的默认配置目录" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="输出目录"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,8,9" />
+                            <TextBox x:Name="txtIsoOut" Grid.Row="1" Grid.Column="1"
+                                     Style="{StaticResource InputBox}" Margin="0,0,6,9"
+                                     Text="D:\PDMSISO\DXF"
+                                     ToolTip="生成的 DXF 轴测图存放目录（执行前会被清空）" />
+                            <Button Grid.Row="1" Grid.Column="2" Style="{StaticResource GhostButton}"
+                                    Content="浏览" Padding="12,6" MinWidth="48" Margin="0,0,0,9" Click="OnBrowseIsoOut" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="底图 DWG"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,8,9" />
+                            <TextBox x:Name="txtDwg" Grid.Row="2" Grid.Column="1"
+                                     Style="{StaticResource InputBox}" Margin="0,0,6,9"
+                                     Text="D:\PDMSISO\UNDER\"
+                                     ToolTip="DXF 要合并进去的底图 DWG" />
+                            <Button Grid.Row="2" Grid.Column="2" Style="{StaticResource GhostButton}"
+                                    Content="浏览" Padding="12,6" MinWidth="48" Margin="0,0,0,9" Click="OnBrowseDwg" />
+
+                            <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
+                                        Orientation="Horizontal" Margin="0,4,0,0">
+                                <Button x:Name="btnGenIso" Style="{StaticResource AccentButton}"
+                                        Click="OnGenerateIso" ToolTip="按管线列表批量抽取轴测图 DXF">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource BtnIconFilled}" Data="M 4,2.5 L 13.5,8 L 4,13.5 Z" />
+                                        <TextBlock Text="生成轴测图" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="btnMerge" Style="{StaticResource GhostButton}"
+                                        Margin="8,0,0,0" Click="OnMergeUnderlay" ToolTip="把输出目录里的 DXF 逐个合并到底图 DWG">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource BtnIcon}"
+                                              Data="M 2.5,2.5 L 9.5,2.5 L 9.5,9.5 L 2.5,9.5 Z M 6.5,6.5 L 13.5,6.5 L 13.5,13.5 L 6.5,13.5 Z" />
+                                        <TextBlock Text="合并底图" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="btnReport" Style="{StaticResource GhostButton}"
+                                        Margin="8,0,0,0" Click="OnShowReport"
+                                        ToolTip="查看最近一次生成的文件统计，可导出 Excel">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource BtnIcon}"
+                                              Data="M 2,13.5 L 14,13.5 M 2.5,13 L 6,8.5 L 9,11 L 13.5,3.5" />
+                                        <TextBlock Text="查看统计" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- ===== 材料表 ===== -->
+                    <TabItem Header="材料表">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="72" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="OPT 配置"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,8,9" />
+                            <Grid Grid.Row="0" Grid.Column="1" Margin="0,0,6,9">
+                                <ComboBox x:Name="cboMatlOpt" Style="{StaticResource InputCombo}"
+                                          SelectionChanged="OnOptSelectionChanged" />
+                                <TextBlock x:Name="hintMatlOpt" Text="请选择配置"
+                                           Visibility="Collapsed" IsHitTestVisible="False"
+                                           Foreground="{StaticResource TextFaint}" FontSize="12"
+                                           VerticalAlignment="Center" Margin="10,0,28,0"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                            <Button Grid.Row="0" Grid.Column="2" Style="{StaticResource GhostButton}"
+                                    Content="刷新" Padding="12,6" Margin="0,0,0,9" Click="OnRefreshConfig"
+                                    ToolTip="重新扫描项目的默认配置目录" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="输出目录"
+                                       Style="{StaticResource FieldLabel}" Margin="0,0,8,9" />
+                            <TextBox x:Name="txtMatlOut" Grid.Row="1" Grid.Column="1"
+                                     Style="{StaticResource InputBox}" Margin="0,0,6,9"
+                                     Text="D:\PDMSISO\MTO"
+                                     ToolTip="Excel 材料表存放目录（执行前会被清空）" />
+                            <Button Grid.Row="1" Grid.Column="2" Style="{StaticResource GhostButton}"
+                                    Content="浏览" Padding="12,6" MinWidth="48" Margin="0,0,0,9" Click="OnBrowseMatlOut" />
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
+                                       Style="{StaticResource HintText}" TextWrapping="Wrap"
+                                       Margin="0,0,0,4"
+                                       Text="逐条管线抽取 matl，再由 MaterialHandle.exe 解析汇总成 单线材料表.xlsx / 汇总材料表.xlsx。" />
+
+                            <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
+                                        Orientation="Horizontal" Margin="0,4,0,0">
+                                <Button x:Name="btnGenMatl" Style="{StaticResource AccentButton}"
+                                        Click="OnGenerateMaterial" ToolTip="按管线列表批量生成材料表 Excel">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource BtnIcon}"
+                                              Data="M 2.5,3 L 13.5,3 L 13.5,13 L 2.5,13 Z M 2.5,6.5 L 13.5,6.5 M 6.5,6.5 L 6.5,13"
+                                              Stroke="White" />
+                                        <TextBlock Text="生成材料表" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+            </Border>
+        </Grid>
+
+        <!-- ═══════════ 底部状态栏 ═══════════ -->
+        <Border Grid.Row="2" Background="{StaticResource CardBg}"
+                BorderBrush="{StaticResource CardBorder}" BorderThickness="0,1,0,0"
+                Padding="12,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Ellipse x:Name="dotStatus" Grid.Column="0" Width="7" Height="7"
+                         Fill="{StaticResource Success}" VerticalAlignment="Center" Margin="0,0,7,0" />
+
+                <TextBlock x:Name="txtStatus" Grid.Column="1" Text="就绪"
+                           Foreground="{StaticResource TextMuted}" FontSize="11"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                            Margin="8,0,0,0">
+                    <ProgressBar x:Name="barProgress" Style="{StaticResource FlatProgress}"
+                                 Width="104" Visibility="Collapsed" VerticalAlignment="Center" />
+                    <TextBlock x:Name="txtPercent" Text="" Foreground="{StaticResource Accent}"
+                               FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"
+                               MinWidth="30" TextAlignment="Right" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,26 @@
+# ──────────── 构建产物 ────────────
+[Bb]in/
+[Oo]bj/
+
+# ──────────── Visual Studio ────────────
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.dtbcache*
+
+# ──────────── NuGet ────────────
+# packages/ 里的包用 nuget restore（或 VS 自动还原）重建，不入库
+packages/
+*.nupkg
+
+# ──────────── 其它工具 ────────────
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+# ──────────── 临时文件 ────────────
+*.log
+*.tmp
+*.bak
