@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Collections;
@@ -66,6 +66,8 @@ namespace DxfToDwgPdmsPolylineFix
                     Entity dstEntity = (Entity)srcEntity.Clone();
 
                     FixNormalEntityDisplay(srcEntity, dstEntity, dwgDoc);
+
+                    DecodeTextEscapes(dstEntity);
 
                     dwgDoc.Entities.Add(dstEntity);
 
@@ -591,6 +593,86 @@ namespace DxfToDwgPdmsPolylineFix
             SetPropertyIfExists(point, "Z", 0.0);
 
             return point;
+        }
+
+        /// <summary>
+        /// DXF 里非 ASCII 字符是用 "\U+XXXX" 这种文件层转义存的（AutoCAD 读 DXF 时会还原）。
+        /// ACadSharp 读 DXF 不解码，会把这 7 个字符当成普通文本，写进 DWG 就成了字面量，
+        /// 打开看到的就是 "\U+516D" 而不是 "六"。所以复制文字实体时在这里还原一次。
+        /// </summary>
+        static void DecodeTextEscapes(Entity entity)
+        {
+            if (entity == null)
+                return;
+
+            if (entity is TextEntity text)
+            {
+                try
+                {
+                    text.Value = DecodeUnicodeEscapes(text.Value);
+                }
+                catch
+                {
+                }
+            }
+
+            if (entity is MText mtext)
+            {
+                try
+                {
+                    mtext.Value = DecodeUnicodeEscapes(mtext.Value);
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        static string DecodeUnicodeEscapes(string s)
+        {
+            if (string.IsNullOrEmpty(s))
+                return s;
+
+            if (s.IndexOf("\\U+", StringComparison.OrdinalIgnoreCase) < 0)
+                return s;
+
+            StringBuilder sb = new StringBuilder(s.Length);
+            int i = 0;
+
+            while (i < s.Length)
+            {
+                bool isEscape =
+                    s[i] == '\\' &&
+                    i + 7 <= s.Length &&
+                    (s[i + 1] == 'U' || s[i + 1] == 'u') &&
+                    s[i + 2] == '+' &&
+                    IsHexDigit(s[i + 3]) &&
+                    IsHexDigit(s[i + 4]) &&
+                    IsHexDigit(s[i + 5]) &&
+                    IsHexDigit(s[i + 6]);
+
+                if (isEscape)
+                {
+                    int code = Convert.ToInt32(s.Substring(i + 3, 4), 16);
+
+                    sb.Append((char)code);
+                    i += 7;
+                }
+                else
+                {
+                    sb.Append(s[i]);
+                    i++;
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        static bool IsHexDigit(char c)
+        {
+            return (c >= '0' && c <= '9') ||
+                   (c >= 'a' && c <= 'f') ||
+                   (c >= 'A' && c <= 'F');
         }
 
         static void FixNormalEntityDisplay(
