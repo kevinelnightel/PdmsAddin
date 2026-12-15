@@ -62,7 +62,7 @@ namespace PdmsAddin
             this.LoadIsoOptions(optSavePath);
             this.RunCommand("File   \"" + fileSavePath + "\\temp\"  SINGLE"); //这个文件是必须生成的，临时生成一个文件，后面删除
             this.RunCommand("MatlistFile \"" + fileSavePath + "\\matl\" OVERWRITE with 55 lines");   //生成一个matl文件，通过拓展的方式
-            this.RunCommand("MessageFile \"%PDMSUSER%\\mess\" OVERWRITE");
+            this.RunCommand("MessageFile \"" + fileSavePath + "\\mess\" OVERWRITE");
             this.RunCommand("MaterialList  ON");
             this.RunCommand("MaterialList TableDefinition Column 1 PARTNUMBER with Width 20");
             this.RunCommand("Column 2 DESCRIPTION with Width 150");
