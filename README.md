@@ -66,6 +66,13 @@ PDMS 插件。主要作用：
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+### [2.0.1] - 2026-12-15
+
+#### 修复
+
+- **合并后底图里的中文显示成 `\U+XXXX` 字面量。** AVEVA 导出的 DXF 用 `\U+XXXX`（文件层转义）存非 ASCII 字符，AutoCAD 读 DXF 会还原成汉字；但 ACadSharp 读 DXF 时不解码，把这 7 个字符当普通文本写进 DWG，打开就照字面显示（`\U+516D\U+89D2\U+5934\U+87BA\U+6813` 而不是 `六角头螺栓`）。现在复制文字实体后把转义还原成字符，`TextEntity` 和 `MText` 都处理
+- **材料表导出时消息文件仍指向 `%PDMSUSER%\mess`。** 现在和出图一样指向 `<输出目录>\mess`，不再依赖 `%PDMSUSER%` 这个环境变量是否存在
+
 ### [2.0.0] - 2026-09-30
 
 界面从 WinForms 全面重写为 WPF，并修掉了一批一直存在但被静默吞掉的问题。
